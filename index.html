@@ -425,11 +425,6 @@
       outline: none;
     }
 
-    .live-transcript-box[contenteditable="true"] {
-      background: #ffffff;
-      border-color: #aecbfa;
-    }
-
     .live-placeholder {
       color: #80868b;
       font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
@@ -631,6 +626,25 @@
       margin-bottom: 12px;
     }
 
+    /* 録音音声の再生バー */
+    .audio-compare-box {
+      background: #f1f8ff;
+      border: 1px solid #d2e3fc;
+      border-radius: 8px;
+      padding: 8px 14px;
+      margin-bottom: 12px;
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .audio-compare-box audio {
+      height: 36px;
+      max-width: 100%;
+    }
+
     .feedback-box {
       background: #e6f4ea;
       border: 1px solid #ceead6;
@@ -655,15 +669,41 @@
 
     .history-list th,
     .history-list td {
-      padding: 7px 10px;
+      padding: 8px 10px;
       border-bottom: 1px solid #e8eaed;
       text-align: left;
+      vertical-align: middle;
     }
 
     .history-list th {
       background: #f8f9fa;
       color: var(--muted);
       font-weight: 600;
+    }
+
+    .btn-history-play {
+      background: var(--primary-light);
+      color: var(--primary);
+      border: 1px solid #aecbfa;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      white-space: nowrap;
+    }
+
+    .btn-history-play:hover {
+      background: #d2e3fc;
+    }
+
+    .btn-history-play.playing {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border-color: #f6aea9;
+    }
+
+    .no-audio-label {
+      font-size: 0.76rem;
+      color: #9aa0a6;
     }
 
     .empty-history {
@@ -783,9 +823,6 @@
             <button type="button" id="recordBtn" class="btn-record" onclick="toggleRecording()">
               🎙 音読スタート <span class="kbd-hint-dark">Space</span>
             </button>
-            <button type="button" id="manualScoreBtn" class="btn-listen" style="display:none;" onclick="evaluateFromManualBox()">
-              ✅ この文字で採点
-            </button>
             <div id="statusText" class="status-text">
               ボタン または スペースキー で開始・終了
             </div>
@@ -824,13 +861,20 @@
         <span>💡 上の単語をクリックすると、その単語のお手本発音を聞くことができます。</span>
       </div>
 
+      <div id="audioCompareBox" class="audio-compare-box">
+        <div style="font-size:0.88rem; font-weight:700; color:#184e9e;">
+          🎧 自分の録音音声を聞き直す：
+        </div>
+        <audio id="recordedAudio" controls></audio>
+      </div>
+
       <div id="feedbackBox" class="feedback-box"></div>
     </section>
 
     <!-- 4. 練習の記録 -->
     <section class="full-card">
       <div class="card-header">
-        <span class="card-title">4. 練習の記録（この端末に保存）</span>
+        <span class="card-title">4. 練習の記録（この端末に音声ごと保存）</span>
         <button type="button" class="preset-btn" onclick="clearHistory()">履歴を消去</button>
       </div>
       <div id="historyContainer"></div>
@@ -846,6 +890,18 @@
     let wordMetaList = [];
     let phraseSegmentLengths = [];
     let startTime = 0;
+
+    // 録音データ（音声認識とは独立して裏側で安全に動作させる）
+    let mediaRecorder = null;
+    let activeMediaStream = null;
+    let audioChunks = [];
+    let latestAudioBlob = null;
+    let recordedAudioUrl = null;
+
+    // 履歴テーブル内の音声再生管理
+    let activeHistoryAudio = null;
+    let activeHistoryAudioUrl = null;
+    let activeHistoryBtn = null;
 
     let englishVoice = null;
     let lastGeneratedText = "";
@@ -864,7 +920,6 @@
       "July", "August", "September", "October", "November", "December"
     ];
 
-    // 英語らしい強弱リズムで弱く発音・連結される機能語（Weak Forms）
     const WEAK_FUNCTION_WORDS = new Set([
       "a", "an", "the", "in", "on", "at", "to", "of", "for", "by", "as", "with", "from", "into",
       "is", "am", "are", "was", "were", "be", "been", "being",
@@ -987,6 +1042,80 @@
       "woulda": ["would", "have"]
     };
 
+    // ==========================================
+    // IndexedDB による録音音声の永続保存・読込
+    // ==========================================
+    const AUDIO_DB_NAME = "EnglishReadingAudioDB";
+    const AUDIO_STORE_NAME = "recordings";
+
+    function openAudioDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) {
+          reject(new Error("IndexedDB not supported"));
+          return;
+        }
+        const request = indexedDB.open(AUDIO_DB_NAME, 1);
+        request.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(AUDIO_STORE_NAME)) {
+            db.createObjectStore(AUDIO_STORE_NAME);
+          }
+        };
+        request.onsuccess = (e) => resolve(e.target.result);
+        request.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    async function saveAudioBlobToDB(id, blob) {
+      if (!id || !blob) return;
+      try {
+        const db = await openAudioDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction(AUDIO_STORE_NAME, "readwrite");
+          tx.objectStore(AUDIO_STORE_NAME).put(blob, id);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        });
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function getAudioBlobFromDB(id) {
+      if (!id) return null;
+      try {
+        const db = await openAudioDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction(AUDIO_STORE_NAME, "readonly");
+          const req = tx.objectStore(AUDIO_STORE_NAME).get(id);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function deleteAudioBlobFromDB(id) {
+      if (!id) return;
+      try {
+        const db = await openAudioDB();
+        const tx = db.transaction(AUDIO_STORE_NAME, "readwrite");
+        tx.objectStore(AUDIO_STORE_NAME).delete(id);
+      } catch (e) {}
+    }
+
+    async function clearAllAudioBlobsFromDB() {
+      try {
+        const db = await openAudioDB();
+        const tx = db.transaction(AUDIO_STORE_NAME, "readwrite");
+        tx.objectStore(AUDIO_STORE_NAME).clear();
+      } catch (e) {}
+    }
+
+    // ==========================================
+    // 初期化・ショートカット
+    // ==========================================
     window.addEventListener("DOMContentLoaded", () => {
       updateDateContextDisplay();
 
@@ -1012,7 +1141,6 @@
       renderHistory();
     });
 
-    // キーボードショートカット（R: お手本再生 / Space: 音読スタート・録音終了）
     document.addEventListener("keydown", (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
@@ -1382,6 +1510,7 @@
     }
 
     function speakText(text, rate = 1.0) {
+      stopHistoryPlayback();
       if (!window.speechSynthesis) {
         alert("お使いのブラウザは音声読み上げに対応していません。");
         return;
@@ -1398,9 +1527,12 @@
       if (window.speechSynthesis) {
         window.speechSynthesis.cancel();
       }
+      stopHistoryPlayback();
     }
 
-    // ユーザー操作と同期して即座に音声認識を開始する
+    // ==========================================
+    // 録音・音声認識の開始と終了
+    // ==========================================
     function toggleRecording() {
       if (isRecording) {
         stopRecording();
@@ -1432,16 +1564,15 @@
       interimTranscript = "";
       wordMetaList = [];
       phraseSegmentLengths = [];
+      audioChunks = [];
+      latestAudioBlob = null;
 
       const statusEl = document.getElementById("statusText");
       statusEl.classList.remove("error-msg");
 
       const liveBox = document.getElementById("liveTranscript");
-      liveBox.contentEditable = "false";
       liveBox.innerHTML = `<span class="live-placeholder">聞き取り中... マイクに向かって音読してください。</span>`;
-      document.getElementById("manualScoreBtn").style.display = "none";
 
-      // 既存のインスタンスがあれば念のため停止
       if (recognition) {
         try { recognition.abort(); } catch (e) {}
       }
@@ -1507,17 +1638,14 @@
 
       recognition.onerror = (event) => {
         isRecording = false;
+        stopBackgroundRecorderOnly();
         const btn = document.getElementById("recordBtn");
         btn.classList.remove("recording");
         btn.innerHTML = `🎙 音読スタート <span class="kbd-hint-dark">Space</span>`;
 
         if (event.error === "not-allowed" || event.error === "service-not-allowed") {
           statusEl.classList.add("error-msg");
-          statusEl.textContent = "マイクがブロックされました（下の枠にキーボード音声入力でも採点できます）";
-          liveBox.contentEditable = "true";
-          liveBox.innerHTML = "";
-          liveBox.focus();
-          document.getElementById("manualScoreBtn").style.display = "inline-flex";
+          statusEl.textContent = "マイクの使用が許可されていません。アドレスバー左のアイコンからマイクを「許可」にしてください。";
         } else if (event.error === "no-speech") {
           statusEl.textContent = "音声が聞き取れませんでした。もう一度お試しください。";
         } else if (event.error !== "aborted") {
@@ -1528,79 +1656,145 @@
 
       recognition.onend = () => {
         if (isRecording) {
-          finishAndEvaluate();
+          stopAndFinalizeAll();
         }
       };
 
+      // 1. 必ず最初に音声認識を同期開始する
       try {
         recognition.start();
       } catch (e) {
         statusEl.classList.add("error-msg");
         statusEl.textContent = "音声認識の開始に失敗しました: " + e.message;
+        return;
+      }
+
+      // 2. 音声認識の妨げにならないよう非同期で裏側録音を開始
+      startBackgroundAudioRecording();
+    }
+
+    async function startBackgroundAudioRecording() {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) return;
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        activeMediaStream = stream;
+        const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+          ? "audio/webm;codecs=opus"
+          : (MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "");
+
+        mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+        audioChunks = [];
+
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) {
+            audioChunks.push(e.data);
+          }
+        };
+
+        mediaRecorder.start(200);
+      } catch (err) {
+        // 録音がブロックされても音声認識・採点はそのまま続行
+        console.warn("Background audio recording unavailable:", err);
+      }
+    }
+
+    function stopBackgroundRecorderOnly() {
+      if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        try { mediaRecorder.stop(); } catch (e) {}
+      }
+      if (activeMediaStream) {
+        try {
+          activeMediaStream.getTracks().forEach(t => t.stop());
+        } catch (e) {}
+        activeMediaStream = null;
       }
     }
 
     function stopRecording() {
       if (!isRecording) return;
+      stopAndFinalizeAll();
+    }
+
+    let evaluatedOnce = false;
+    function stopAndFinalizeAll() {
+      if (evaluatedOnce) return;
       isRecording = false;
+      evaluatedOnce = true;
+      setTimeout(() => { evaluatedOnce = false; }, 1200);
 
       if (recognition) {
         try { recognition.stop(); } catch (e) {}
       }
 
-      setTimeout(() => {
-        finishAndEvaluate();
-      }, 350);
-    }
-
-    function evaluateFromManualBox() {
-      const liveBox = document.getElementById("liveTranscript");
-      const text = liveBox.textContent.trim();
-      if (!text) {
-        alert("右側の枠に音声入力またはテキストを入力してから「この文字で採点」を押してください。");
-        return;
-      }
-      wordMetaList = [];
-      phraseSegmentLengths = [];
-      const rawTokens = normalizeText(text).split(/\s+/).filter(Boolean);
-      const expandedTokens = expandContractions(rawTokens);
-      if (expandedTokens.length > 0) {
-        phraseSegmentLengths.push(expandedTokens.length);
-      }
-      expandedTokens.forEach(w => {
-        wordMetaList.push({ word: w, confidence: 0.85, altWords: new Set() });
-      });
-      const estimatedSec = Math.max(2, Math.round(expandedTokens.length * 0.5));
-      evaluateReading(estimatedSec);
-    }
-
-    let evaluatedOnce = false;
-    function finishAndEvaluate() {
-      if (!isRecording && evaluatedOnce) return;
-      isRecording = false;
-      evaluatedOnce = true;
-      setTimeout(() => { evaluatedOnce = false; }, 1000);
-
       const btn = document.getElementById("recordBtn");
       btn.classList.remove("recording");
       btn.innerHTML = `🎙 もう一度音読する <span class="kbd-hint-dark">Space</span>`;
-      document.getElementById("statusText").textContent = "採点完了！下の結果を確認しましょう";
+      document.getElementById("statusText").textContent = "採点完了！下の結果・録音音声を確認しましょう";
 
-      if (wordMetaList.length === 0 && interimTranscript.trim()) {
-        const rawTokens = normalizeText(interimTranscript).split(/\s+/).filter(Boolean);
-        const expandedTokens = expandContractions(rawTokens);
-        if (expandedTokens.length > 0) {
-          phraseSegmentLengths.push(expandedTokens.length);
+      const finalizeEvaluation = (audioBlob) => {
+        latestAudioBlob = audioBlob;
+        const compareBox = document.getElementById("audioCompareBox");
+        if (audioBlob && audioBlob.size > 0) {
+          if (recordedAudioUrl) URL.revokeObjectURL(recordedAudioUrl);
+          recordedAudioUrl = URL.createObjectURL(audioBlob);
+          const audioEl = document.getElementById("recordedAudio");
+          audioEl.src = recordedAudioUrl;
+          compareBox.style.display = "flex";
+        } else {
+          compareBox.style.display = "none";
         }
-        expandedTokens.forEach(w => {
-          wordMetaList.push({ word: w, confidence: 0.75, altWords: new Set() });
-        });
-      }
 
-      const elapsedSec = Math.max(1, (Date.now() - startTime) / 1000);
-      evaluateReading(elapsedSec);
+        if (wordMetaList.length === 0 && interimTranscript.trim()) {
+          const rawTokens = normalizeText(interimTranscript).split(/\s+/).filter(Boolean);
+          const expandedTokens = expandContractions(rawTokens);
+          if (expandedTokens.length > 0) {
+            phraseSegmentLengths.push(expandedTokens.length);
+          }
+          expandedTokens.forEach(w => {
+            wordMetaList.push({ word: w, confidence: 0.75, altWords: new Set() });
+          });
+        }
+
+        const elapsedSec = Math.max(1, (Date.now() - startTime) / 1000);
+        evaluateReading(elapsedSec, audioBlob);
+      };
+
+      // MediaRecorder の最終チャンクが出揃うのを待ってから評価・保存を実行
+      if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        const recorderRef = mediaRecorder;
+        const streamRef = activeMediaStream;
+        let finished = false;
+
+        const onStopped = () => {
+          if (finished) return;
+          finished = true;
+          if (streamRef) {
+            try { streamRef.getTracks().forEach(t => t.stop()); } catch (e) {}
+          }
+          activeMediaStream = null;
+          const blob = audioChunks.length > 0
+            ? new Blob(audioChunks, { type: recorderRef.mimeType || "audio/webm" })
+            : null;
+          finalizeEvaluation(blob);
+        };
+
+        recorderRef.onstop = onStopped;
+        try {
+          recorderRef.stop();
+        } catch (e) {
+          onStopped();
+        }
+        // 万一 onstop が発火しないブラウザ向けのタイムアウト保険
+        setTimeout(onStopped, 500);
+      } else {
+        stopBackgroundRecorderOnly();
+        finalizeEvaluation(null);
+      }
     }
 
+    // ==========================================
+    // 採点・発音比較ロジック
+    // ==========================================
     function expandContractions(tokens) {
       const result = [];
       tokens.forEach(tok => {
@@ -1745,7 +1939,7 @@
       return aligned;
     }
 
-    function evaluateReading(elapsedSec) {
+    async function evaluateReading(elapsedSec, audioBlob) {
       const rawText = document.getElementById("referenceText").value.trim();
       const rawTokens = rawText.split(/\s+/).filter(Boolean);
 
@@ -1946,7 +2140,7 @@
       document.getElementById("feedbackBox").innerHTML =
         `<strong>フィードバック：</strong>${praise}${advice}`;
 
-      saveHistory(rawText, accuracyScore, fluencyScore);
+      await saveHistory(rawText, accuracyScore, fluencyScore, audioBlob);
       resultSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
@@ -1964,17 +2158,32 @@
       return span;
     }
 
-    const HISTORY_KEY = "english_reading_history_v2";
+    // ==========================================
+    // 練習履歴の保存・再生
+    // ==========================================
+    const HISTORY_KEY = "english_reading_history_v3";
 
-    function saveHistory(text, accuracy, fluency) {
+    async function saveHistory(text, accuracy, fluency, audioBlob) {
       try {
         const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
         const now = new Date();
         const dateStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
         const preview = text.length > 36 ? text.slice(0, 36) + "..." : text;
 
-        list.unshift({ date: dateStr, preview, accuracy, fluency });
-        if (list.length > 15) list.pop();
+        let audioId = null;
+        if (audioBlob && audioBlob.size > 0) {
+          audioId = "rec_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+          const saved = await saveAudioBlobToDB(audioId, audioBlob);
+          if (!saved) audioId = null;
+        }
+
+        list.unshift({ date: dateStr, preview, accuracy, fluency, audioId });
+        if (list.length > 15) {
+          const removed = list.pop();
+          if (removed && removed.audioId) {
+            deleteAudioBlobFromDB(removed.audioId);
+          }
+        }
         localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
         renderHistory();
       } catch (e) {}
@@ -1988,7 +2197,7 @@
       } catch (e) {}
 
       if (list.length === 0) {
-        container.innerHTML = `<div class="empty-history">まだ採点履歴はありません。音読するとここに記録が残ります。</div>`;
+        container.innerHTML = `<div class="empty-history">まだ採点履歴はありません。音読するとここに音声とスコアの記録が残ります。</div>`;
         return;
       }
 
@@ -2000,17 +2209,23 @@
               <th>練習した英文</th>
               <th>正確さ</th>
               <th>流ちょうさ</th>
+              <th>自分の音声</th>
             </tr>
           </thead>
           <tbody>
       `;
       list.forEach(item => {
+        const audioCell = item.audioId
+          ? `<button type="button" class="btn-history-play" onclick="toggleHistoryAudio('${item.audioId}', this)">▶ 再生</button>`
+          : `<span class="no-audio-label">音声なし</span>`;
+
         html += `
           <tr>
             <td>${item.date}</td>
             <td>${escapeHtml(item.preview)}</td>
             <td><strong>${item.accuracy}点</strong></td>
             <td><strong>${item.fluency}点</strong></td>
+            <td>${audioCell}</td>
           </tr>
         `;
       });
@@ -2018,9 +2233,70 @@
       container.innerHTML = html;
     }
 
-    function clearHistory() {
-      if (confirm("保存されている練習履歴をすべて消去しますか？")) {
+    function stopHistoryPlayback() {
+      if (activeHistoryAudio) {
+        try {
+          activeHistoryAudio.pause();
+          activeHistoryAudio.currentTime = 0;
+        } catch (e) {}
+        activeHistoryAudio = null;
+      }
+      if (activeHistoryAudioUrl) {
+        URL.revokeObjectURL(activeHistoryAudioUrl);
+        activeHistoryAudioUrl = null;
+      }
+      if (activeHistoryBtn) {
+        activeHistoryBtn.classList.remove("playing");
+        activeHistoryBtn.textContent = "▶ 再生";
+        activeHistoryBtn = null;
+      }
+    }
+
+    async function toggleHistoryAudio(audioId, btnEl) {
+      // すでに同じボタンを再生中なら停止
+      if (activeHistoryBtn === btnEl && activeHistoryAudio) {
+        stopHistoryPlayback();
+        return;
+      }
+
+      stopHistoryPlayback();
+      if (window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
+
+      btnEl.textContent = "読込中...";
+      const blob = await getAudioBlobFromDB(audioId);
+      if (!blob) {
+        btnEl.textContent = "▶ 再生";
+        alert("保存された音声データが見つかりませんでした。");
+        return;
+      }
+
+      activeHistoryAudioUrl = URL.createObjectURL(blob);
+      activeHistoryAudio = new Audio(activeHistoryAudioUrl);
+      activeHistoryBtn = btnEl;
+
+      btnEl.classList.add("playing");
+      btnEl.textContent = "⏹ 停止";
+
+      activeHistoryAudio.onended = () => {
+        stopHistoryPlayback();
+      };
+      activeHistoryAudio.onerror = () => {
+        stopHistoryPlayback();
+        alert("音声の再生に失敗しました。");
+      };
+
+      activeHistoryAudio.play().catch(() => {
+        stopHistoryPlayback();
+      });
+    }
+
+    async function clearHistory() {
+      if (confirm("保存されている練習履歴と録音音声をすべて消去しますか？")) {
+        stopHistoryPlayback();
         localStorage.removeItem(HISTORY_KEY);
+        await clearAllAudioBlobsFromDB();
         renderHistory();
       }
     }
