@@ -1,0 +1,2037 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>英語音読トレーニング＆発音チェック</title>
+  <style>
+    :root {
+      --primary: #1a73e8;
+      --primary-dark: #1557b0;
+      --primary-light: #e8f0fe;
+      --danger: #d93025;
+      --danger-bg: #fce8e6;
+      --warn: #b06000;
+      --warn-bg: #fef7e0;
+      --ok: #202124;
+      --bg: #f8f9fa;
+      --card: #ffffff;
+      --border: #dadce0;
+      --text: #202124;
+      --muted: #5f6368;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      padding: 10px 14px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    /* スリムな1行ヘッダー */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding: 9px 16px;
+      background: linear-gradient(135deg, #1a73e8, #4285f4);
+      color: #ffffff;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(26, 115, 232, 0.18);
+    }
+
+    header h1 {
+      font-size: 1.12rem;
+      letter-spacing: 0.02em;
+    }
+
+    header p {
+      font-size: 0.8rem;
+      opacity: 0.94;
+    }
+
+    /* Google翻訳風の左右2カラムレイアウト */
+    .translator-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+      align-items: stretch;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: 0 1px 4px rgba(60, 64, 67, 0.08);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-bottom: 7px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid #f1f3f4;
+    }
+
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #202124;
+    }
+
+    /* 1行のコンパクトな書き換え案内 */
+    .edit-guide-line {
+      font-size: 0.78rem;
+      color: #184e9e;
+      background: #f1f8ff;
+      border: 1px solid #d2e3fc;
+      border-radius: 6px;
+      padding: 3px 9px;
+      margin-bottom: 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .preset-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .preset-btn {
+      background: #f1f3f4;
+      border: 1px solid #dadce0;
+      color: #3c4043;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .preset-btn:hover {
+      background: var(--primary-light);
+      border-color: #aecbfa;
+      color: var(--primary);
+    }
+
+    .preset-btn.active {
+      background: var(--primary-light);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* 切替スイッチ（採点モード・長文表示モード共通） */
+    .mode-switch {
+      display: inline-flex;
+      background: #f1f3f4;
+      border-radius: 999px;
+      padding: 2px;
+      border: 1px solid #dadce0;
+    }
+
+    .mode-btn {
+      padding: 2px 9px;
+      font-size: 0.75rem;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .mode-btn.active {
+      background: #ffffff;
+      color: var(--primary);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    }
+
+    /* 大きく広げた英文表示・入力エリア */
+    textarea {
+      width: 100%;
+      flex: 1;
+      min-height: 270px;
+      padding: 14px 16px;
+      border: 1px solid #dadce0;
+      border-radius: 8px;
+      font-size: 1.25rem;
+      font-family: Georgia, "Times New Roman", serif;
+      line-height: 1.75;
+      color: #202124;
+      resize: vertical;
+      transition: border-color 0.2s;
+      background: #ffffff;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.15);
+    }
+
+    /* 大きく広げた長文チャンク（区切り）表示枠 */
+    .chunk-reader-box {
+      flex: 1;
+      min-height: 270px;
+      padding: 12px 16px;
+      border: 1.5px solid #aecbfa;
+      border-radius: 8px;
+      background: #f8fbff;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .chunk-header-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.76rem;
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .chunk-progress-track {
+      flex: 1;
+      height: 5px;
+      background: #dbeafe;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 0 6px;
+    }
+
+    .chunk-progress-fill {
+      height: 100%;
+      background: var(--primary);
+      width: 0%;
+      transition: width 0.25s ease;
+    }
+
+    .chunk-text-display {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1.38rem;
+      line-height: 1.8;
+      color: #1e293b;
+      padding: 6px 2px;
+      animation: fadeChunk 0.25s ease;
+    }
+
+    @keyframes fadeChunk {
+      from { opacity: 0.35; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .chunk-nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed #cbd5e1;
+    }
+
+    .chunk-nav-btn {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 0.76rem;
+    }
+
+    .chunk-nav-btn:hover:not(:disabled) {
+      background: var(--primary-light);
+      color: var(--primary);
+      border-color: #aecbfa;
+    }
+
+    /* 速度スライダーと再生ボタンを横1行にまとめたコンパクトフッター */
+    .control-footer {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid #f1f3f4;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #f8f9fa;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid #e8eaed;
+      font-size: 0.8rem;
+      flex: 1;
+      min-width: 170px;
+    }
+
+    .speed-control label {
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .speed-control input[type="range"] {
+      flex: 1;
+      min-width: 70px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .speed-value {
+      font-weight: 700;
+      color: var(--primary);
+      min-width: 36px;
+      text-align: right;
+    }
+
+    .btn-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button {
+      font-family: inherit;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.1s, background-color 0.15s, box-shadow 0.15s;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-listen {
+      background: var(--primary-light);
+      color: var(--primary);
+      border: 1px solid #aecbfa;
+      padding: 6px 12px;
+      font-size: 0.84rem;
+      white-space: nowrap;
+    }
+
+    .btn-listen:hover:not(:disabled) {
+      background: #d2e3fc;
+    }
+
+    .btn-secondary {
+      background: #f1f3f4;
+      color: #3c4043;
+      border: 1px solid #dadce0;
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      white-space: nowrap;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #e8eaed;
+    }
+
+    .kbd-hint {
+      font-size: 0.72rem;
+      padding: 0 5px;
+      border-radius: 4px;
+      background: #ffffff;
+      border: 1px solid #aecbfa;
+      color: var(--primary);
+      font-family: monospace;
+    }
+
+    .kbd-hint-dark {
+      font-size: 0.72rem;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      color: #ffffff;
+      font-family: monospace;
+    }
+
+    /* 右カラム（音読・録音エリア） */
+    .record-panel-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .live-transcript-box {
+      flex: 1;
+      min-height: 270px;
+      padding: 14px 16px;
+      background: #f8f9fa;
+      border: 1px solid #e8eaed;
+      border-radius: 8px;
+      font-size: 1.2rem;
+      font-family: Georgia, "Times New Roman", serif;
+      line-height: 1.75;
+      color: #3c4043;
+      overflow-y: auto;
+      outline: none;
+    }
+
+    .live-transcript-box[contenteditable="true"] {
+      background: #ffffff;
+      border-color: #aecbfa;
+    }
+
+    .live-placeholder {
+      color: #80868b;
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      font-size: 0.9rem;
+    }
+
+    .record-action-area {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 4px;
+      border-top: 1px solid #f1f3f4;
+    }
+
+    .btn-record {
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 0.94rem;
+      padding: 8px 20px;
+      border-radius: 999px;
+      box-shadow: 0 2px 6px rgba(26, 115, 232, 0.25);
+      white-space: nowrap;
+    }
+
+    .btn-record:hover:not(:disabled) {
+      background: var(--primary-dark);
+    }
+
+    .btn-record.recording {
+      background: var(--danger);
+      box-shadow: 0 0 0 5px rgba(217, 48, 37, 0.18);
+      animation: pulse 1.4s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(217, 48, 37, 0.35); }
+      70% { box-shadow: 0 0 0 10px rgba(217, 48, 37, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(217, 48, 37, 0); }
+    }
+
+    .status-text {
+      font-size: 0.8rem;
+      color: var(--muted);
+      flex: 1;
+      min-width: 180px;
+    }
+
+    .status-text.error-msg {
+      color: var(--danger);
+      font-weight: 600;
+    }
+
+    .browser-warning {
+      background: #fce8e6;
+      border: 1px solid #f6aea9;
+      color: #a50e0e;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      font-size: 0.88rem;
+      display: none;
+    }
+
+    /* 採点結果エリア */
+    .full-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 4px rgba(60, 64, 67, 0.08);
+    }
+
+    .badge {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: var(--primary-light);
+      color: var(--primary);
+    }
+
+    #resultSection {
+      display: none;
+    }
+
+    .score-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .score-box {
+      background: #f8f9fa;
+      border: 1px solid #e8eaed;
+      border-radius: 10px;
+      padding: 10px 14px;
+      text-align: center;
+    }
+
+    .score-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .score-value {
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: var(--primary);
+      line-height: 1.1;
+    }
+
+    .score-unit {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.82rem;
+      margin-bottom: 10px;
+      padding: 6px 12px;
+      background: #f8f9fa;
+      border-radius: 8px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    .word-result-box {
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #ffffff;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1.35rem;
+      line-height: 2.1;
+      margin-bottom: 10px;
+    }
+
+    .word-token {
+      display: inline-block;
+      padding: 1px 5px;
+      margin: 2px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.15s;
+      user-select: none;
+    }
+
+    .word-token:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    }
+
+    .word-ok {
+      color: var(--ok);
+    }
+
+    .word-katakana {
+      background-color: var(--warn-bg);
+      color: var(--warn);
+      border-bottom: 2px solid #f9ab00;
+      font-weight: 600;
+    }
+
+    .word-error {
+      background-color: var(--danger-bg);
+      color: var(--danger);
+      border-bottom: 2px solid #ea4335;
+      font-weight: 600;
+    }
+
+    .word-detail-tip {
+      background: var(--primary-light);
+      border: 1px solid #aecbfa;
+      color: #174ea6;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      margin-bottom: 12px;
+    }
+
+    .feedback-box {
+      background: #e6f4ea;
+      border: 1px solid #ceead6;
+      border-radius: 8px;
+      padding: 12px 14px;
+      color: #137333;
+      font-size: 0.92rem;
+    }
+
+    .feedback-box strong {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 0.95rem;
+    }
+
+    /* 履歴テーブル */
+    .history-list {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    .history-list th,
+    .history-list td {
+      padding: 7px 10px;
+      border-bottom: 1px solid #e8eaed;
+      text-align: left;
+    }
+
+    .history-list th {
+      background: #f8f9fa;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .empty-history {
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: center;
+      padding: 10px;
+    }
+
+    @media (max-width: 768px) {
+      .translator-grid {
+        grid-template-columns: 1fr;
+      }
+      textarea, .chunk-reader-box, .live-transcript-box {
+        min-height: 200px;
+      }
+      header h1 { font-size: 1.05rem; }
+      .word-result-box { font-size: 1.15rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>英語音読トレーニング＆発音チェック</h1>
+      <p>左でお手本を聞いて、右で音読スタート（単語クリックで個別発音）</p>
+    </header>
+
+    <div id="browserWarning" class="browser-warning">
+      お使いのブラウザは音声認識機能に対応していない可能性があります。<strong>Google Chrome</strong> または <strong>Microsoft Edge</strong> で開いてください。
+    </div>
+
+    <!-- 左右2カラム（Google翻訳風レイアウト） -->
+    <div class="translator-grid">
+      <!-- 左画面：お手本を聴く -->
+      <section class="card">
+        <div class="card-header">
+          <span class="card-title">1. お手本を聴く（練習する英文）</span>
+          <span id="dateContextLabel" style="font-size:0.76rem; color:var(--muted);"></span>
+        </div>
+
+        <div class="edit-guide-line" title="下の枠に練習したい英文を直接入力・貼り付けできます">
+          ✏️ 自由に書き換えOK（練習したい英文を直接入力・貼り付けできます）
+        </div>
+
+        <div class="toolbar-row">
+          <div class="preset-group">
+            <button type="button" class="preset-btn" id="btn-greeting" onclick="generateTopicSentence('greeting')">日常の挨拶</button>
+            <button type="button" class="preset-btn" id="btn-weather" onclick="generateTopicSentence('weather')">天候のこと</button>
+            <button type="button" class="preset-btn" id="btn-yesterday" onclick="generateTopicSentence('yesterday')">昨日したこと</button>
+          </div>
+
+          <div class="mode-switch" id="chunkSwitchWrapper" style="display:none;" title="長い英文を区切って表示するか切り替えられます">
+            <button type="button" class="mode-btn active" id="view-chunk" onclick="setChunkDisplayMode(true)">区切り表示</button>
+            <button type="button" class="mode-btn" id="view-full" onclick="setChunkDisplayMode(false)">全文・編集</button>
+          </div>
+        </div>
+
+        <!-- 大きく表示する英文テキストエリア -->
+        <textarea id="referenceText" oninput="onReferenceTextChanged()" placeholder="ここに練習したい英語の文章を入力・貼り付けするか、上のボタンから例文を選んでください。"></textarea>
+
+        <!-- 長文用：切りのいいところまで大きく表示するリーダー枠 -->
+        <div id="chunkReaderBox" class="chunk-reader-box">
+          <div class="chunk-header-bar">
+            <span id="chunkCounterLabel">パート 1 / 2</span>
+            <div class="chunk-progress-track">
+              <div id="chunkProgressFill" class="chunk-progress-fill"></div>
+            </div>
+            <span style="font-size:0.72rem; color:#475569;">読み終わると次へ</span>
+          </div>
+
+          <div id="chunkTextDisplay" class="chunk-text-display"></div>
+
+          <div class="chunk-nav-bar">
+            <button type="button" class="chunk-nav-btn" id="prevChunkBtn" onclick="moveChunk(-1)">◀ 前へ</button>
+            <button type="button" class="chunk-nav-btn" onclick="setChunkDisplayMode(false)">✏️ 英文を編集する</button>
+            <button type="button" class="chunk-nav-btn" id="nextChunkBtn" onclick="moveChunk(1)">次へ ▶</button>
+          </div>
+        </div>
+
+        <!-- スリムな1行コントロールバー -->
+        <div class="control-footer">
+          <div class="speed-control">
+            <label for="speedSlider">速度</label>
+            <input type="range" id="speedSlider" min="0.6" max="1.2" step="0.1" value="1.0" oninput="updateSpeedLabel(this.value)" />
+            <span id="speedValue" class="speed-value">1.0倍</span>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="btn-listen" id="listenCurrentBtn" onclick="speakCurrentViewText()">
+              🔊 お手本を聞く <span class="kbd-hint">R</span>
+            </button>
+            <button type="button" class="btn-listen" id="listenAllBtn" style="display:none;" onclick="speakAllText()">
+              🔊 全文
+            </button>
+            <button type="button" class="btn-secondary" onclick="stopSpeaking()">⏹ 停止</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右画面：音読して採点する -->
+      <section class="card">
+        <div class="card-header">
+          <span class="card-title">2. 音読して採点する</span>
+          <div class="mode-switch" title="採点の厳しさを切り替えられます">
+            <button type="button" class="mode-btn active" id="mode-gentle" onclick="setScoringMode('gentle')">やさしい</button>
+            <button type="button" class="mode-btn" id="mode-standard" onclick="setScoringMode('standard')">標準</button>
+          </div>
+        </div>
+
+        <div class="record-panel-body">
+          <div id="liveTranscript" class="live-transcript-box">
+            <span class="live-placeholder">ここにあなたが話した英語がリアルタイムで文字表示されます。</span>
+          </div>
+
+          <div class="record-action-area">
+            <button type="button" id="recordBtn" class="btn-record" onclick="toggleRecording()">
+              🎙 音読スタート <span class="kbd-hint-dark">Space</span>
+            </button>
+            <button type="button" id="manualScoreBtn" class="btn-listen" style="display:none;" onclick="evaluateFromManualBox()">
+              ✅ この文字で採点
+            </button>
+            <div id="statusText" class="status-text">
+              ボタン または スペースキー で開始・終了
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 3. 採点結果エリア -->
+    <section id="resultSection" class="full-card">
+      <div class="card-header">
+        <span class="card-title">3. 採点結果</span>
+        <span class="badge" id="wpmBadge">スピード: -- WPM</span>
+      </div>
+
+      <div class="score-grid">
+        <div class="score-box">
+          <div class="score-label">正確さ (Accuracy)</div>
+          <div><span id="accuracyScore" class="score-value">0</span> <span class="score-unit">/ 100点</span></div>
+        </div>
+        <div class="score-box">
+          <div class="score-label">流ちょうさ (Fluency)</div>
+          <div><span id="fluencyScore" class="score-value">0</span> <span class="score-unit">/ 100点</span></div>
+        </div>
+      </div>
+
+      <div class="legend">
+        <div class="legend-item"><span class="dot" style="background:#202124;"></span>よく伝わった単語</div>
+        <div class="legend-item"><span class="dot" style="background:#f9ab00;"></span>カタカナ発音・あいまい</div>
+        <div class="legend-item"><span class="dot" style="background:#ea4335;"></span>読み間違い・読み飛ばし</div>
+      </div>
+
+      <div id="wordResultBox" class="word-result-box"></div>
+
+      <div id="wordDetailTip" class="word-detail-tip">
+        <span>💡 上の単語をクリックすると、その単語のお手本発音を聞くことができます。</span>
+      </div>
+
+      <div id="feedbackBox" class="feedback-box"></div>
+    </section>
+
+    <!-- 4. 練習の記録 -->
+    <section class="full-card">
+      <div class="card-header">
+        <span class="card-title">4. 練習の記録（この端末に保存）</span>
+        <button type="button" class="preset-btn" onclick="clearHistory()">履歴を消去</button>
+      </div>
+      <div id="historyContainer"></div>
+    </section>
+  </div>
+
+  <script>
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let isRecording = false;
+    let finalTranscript = "";
+    let interimTranscript = "";
+    let wordMetaList = [];
+    let phraseSegmentLengths = [];
+    let startTime = 0;
+
+    let englishVoice = null;
+    let lastGeneratedText = "";
+    let scoringMode = "gentle";
+
+    // 長文チャンク分割用の状態
+    let textChunks = [];
+    let currentChunkIndex = 0;
+    let useChunkMode = true;
+    let lastChunkAdvanceTime = 0;
+
+    const DAYS_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const DAYS_JP = ["日", "月", "火", "水", "木", "金", "土"];
+    const MONTHS_EN = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ];
+
+    // 英語らしい強弱リズムで弱く発音・連結される機能語（Weak Forms）
+    const WEAK_FUNCTION_WORDS = new Set([
+      "a", "an", "the", "in", "on", "at", "to", "of", "for", "by", "as", "with", "from", "into",
+      "is", "am", "are", "was", "were", "be", "been", "being",
+      "it", "its", "he", "she", "we", "they", "you", "i", "me", "him", "her", "us", "them",
+      "my", "your", "his", "our", "their", "this", "that", "these", "those",
+      "and", "or", "but", "so", "if", "than", "do", "does", "did", "can", "will", "would", "have", "has", "had"
+    ]);
+
+    const CLAUSE_BREAK_WORDS = new Set([
+      "and", "but", "so", "because", "although", "though", "when", "while",
+      "if", "since", "after", "before", "that", "which", "who", "where"
+    ]);
+
+    const NUMBER_DATA = {
+      1:  { ord: "1st",  cardWord: "one",          ordWord: "first" },
+      2:  { ord: "2nd",  cardWord: "two",          ordWord: "second" },
+      3:  { ord: "3rd",  cardWord: "three",        ordWord: "third" },
+      4:  { ord: "4th",  cardWord: "four",         ordWord: "fourth" },
+      5:  { ord: "5th",  cardWord: "five",         ordWord: "fifth" },
+      6:  { ord: "6th",  cardWord: "six",          ordWord: "sixth" },
+      7:  { ord: "7th",  cardWord: "seven",        ordWord: "seventh" },
+      8:  { ord: "8th",  cardWord: "eight",        ordWord: "eighth" },
+      9:  { ord: "9th",  cardWord: "nine",         ordWord: "ninth" },
+      10: { ord: "10th", cardWord: "ten",          ordWord: "tenth" },
+      11: { ord: "11th", cardWord: "eleven",       ordWord: "eleventh" },
+      12: { ord: "12th", cardWord: "twelve",       ordWord: "twelfth" },
+      13: { ord: "13th", cardWord: "thirteen",     ordWord: "thirteenth" },
+      14: { ord: "14th", cardWord: "fourteen",     ordWord: "fourteenth" },
+      15: { ord: "15th", cardWord: "fifteen",      ordWord: "fifteenth" },
+      16: { ord: "16th", cardWord: "sixteen",      ordWord: "sixteenth" },
+      17: { ord: "17th", cardWord: "seventeen",    ordWord: "seventeenth" },
+      18: { ord: "18th", cardWord: "eighteen",     ordWord: "eighteenth" },
+      19: { ord: "19th", cardWord: "nineteen",     ordWord: "nineteenth" },
+      20: { ord: "20th", cardWord: "twenty",       ordWord: "twentieth" },
+      21: { ord: "21st", cardWord: "twenty-one",   ordWord: "twenty-first" },
+      22: { ord: "22nd", cardWord: "twenty-two",   ordWord: "twenty-second" },
+      23: { ord: "23rd", cardWord: "twenty-three", ordWord: "twenty-third" },
+      24: { ord: "24th", cardWord: "twenty-four",  ordWord: "twenty-fourth" },
+      25: { ord: "25th", cardWord: "twenty-five",  ordWord: "twenty-fifth" },
+      26: { ord: "26th", cardWord: "twenty-six",   ordWord: "twenty-sixth" },
+      27: { ord: "27th", cardWord: "twenty-seven", ordWord: "twenty-seventh" },
+      28: { ord: "28th", cardWord: "twenty-eight", ordWord: "twenty-eighth" },
+      29: { ord: "29th", cardWord: "twenty-nine",  ordWord: "twenty-ninth" },
+      30: { ord: "30th", cardWord: "thirty",       ordWord: "thirtieth" },
+      31: { ord: "31st", cardWord: "thirty-one",   ordWord: "thirty-first" }
+    };
+
+    const NUMBER_LOOKUP = {};
+    Object.entries(NUMBER_DATA).forEach(([numStr, info]) => {
+      const n = Number(numStr);
+      NUMBER_LOOKUP[numStr] = { num: n, isExplicitCardinal: false, isExplicitOrdinal: false };
+      NUMBER_LOOKUP[info.ord] = { num: n, isExplicitCardinal: false, isExplicitOrdinal: true };
+      NUMBER_LOOKUP[info.ordWord] = { num: n, isExplicitCardinal: false, isExplicitOrdinal: true };
+      NUMBER_LOOKUP[info.ordWord.replace("-", "")] = { num: n, isExplicitCardinal: false, isExplicitOrdinal: true };
+      NUMBER_LOOKUP[info.cardWord] = { num: n, isExplicitCardinal: true, isExplicitOrdinal: false };
+      NUMBER_LOOKUP[info.cardWord.replace("-", "")] = { num: n, isExplicitCardinal: true, isExplicitOrdinal: false };
+    });
+
+    function getOrdinalText(n) {
+      if (NUMBER_DATA[n]) return NUMBER_DATA[n].ord;
+      const mod100 = n % 100;
+      if (mod100 >= 11 && mod100 <= 13) return n + "th";
+      switch (n % 10) {
+        case 1: return n + "st";
+        case 2: return n + "nd";
+        case 3: return n + "rd";
+        default: return n + "th";
+      }
+    }
+
+    const CONTRACTION_MAP = {
+      "i'm": ["i", "am"],
+      "you're": ["you", "are"],
+      "he's": ["he", "is"],
+      "she's": ["she", "is"],
+      "it's": ["it", "is"],
+      "we're": ["we", "are"],
+      "they're": ["they", "are"],
+      "that's": ["that", "is"],
+      "there's": ["there", "is"],
+      "what's": ["what", "is"],
+      "how's": ["how", "is"],
+      "let's": ["let", "us"],
+      "don't": ["do", "not"],
+      "doesn't": ["does", "not"],
+      "didn't": ["did", "not"],
+      "can't": ["cannot"],
+      "won't": ["will", "not"],
+      "isn't": ["is", "not"],
+      "aren't": ["are", "not"],
+      "wasn't": ["was", "not"],
+      "weren't": ["were", "not"],
+      "haven't": ["have", "not"],
+      "hasn't": ["has", "not"],
+      "i've": ["i", "have"],
+      "you've": ["you", "have"],
+      "we've": ["we", "have"],
+      "they've": ["they", "have"],
+      "i'll": ["i", "will"],
+      "you'll": ["you", "will"],
+      "he'll": ["he", "will"],
+      "she'll": ["she", "will"],
+      "it'll": ["it", "will"],
+      "we'll": ["we", "will"],
+      "they'll": ["they", "will"],
+      "wanna": ["want", "to"],
+      "gonna": ["going", "to"],
+      "gotta": ["got", "to"],
+      "kinda": ["kind", "of"],
+      "sorta": ["sort", "of"],
+      "hafta": ["have", "to"],
+      "outta": ["out", "of"],
+      "lotta": ["lot", "of"],
+      "cuppa": ["cup", "of"],
+      "lemme": ["let", "me"],
+      "gimme": ["give", "me"],
+      "dunno": ["do", "not", "know"],
+      "shoulda": ["should", "have"],
+      "coulda": ["could", "have"],
+      "woulda": ["would", "have"]
+    };
+
+    window.addEventListener("DOMContentLoaded", () => {
+      updateDateContextDisplay();
+
+      const params = new URLSearchParams(window.location.search);
+      const customText = params.get("text");
+      if (customText) {
+        document.getElementById("referenceText").value = customText;
+        onReferenceTextChanged();
+      } else {
+        generateTopicSentence("greeting");
+      }
+
+      if (!SpeechRecognition) {
+        document.getElementById("browserWarning").style.display = "block";
+        document.getElementById("recordBtn").disabled = true;
+      }
+
+      loadVoices();
+      if (window.speechSynthesis && window.speechSynthesis.onvoiceschanged !== undefined) {
+        window.speechSynthesis.onvoiceschanged = loadVoices;
+      }
+
+      renderHistory();
+    });
+
+    // キーボードショートカット（R: お手本再生 / Space: 音読スタート・録音終了）
+    document.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const activeEl = document.activeElement;
+      const activeTag = activeEl ? activeEl.tagName.toUpperCase() : "";
+
+      if (activeTag === "TEXTAREA" || (activeEl && activeEl.isContentEditable)) return;
+
+      if (e.code === "Space" || e.key === " ") {
+        if (activeTag === "INPUT" && activeEl.type === "range") return;
+        e.preventDefault();
+        if (activeEl && typeof activeEl.blur === "function") {
+          activeEl.blur();
+        }
+        toggleRecording();
+        return;
+      }
+
+      if (e.key === "r" || e.key === "R") {
+        if (activeTag === "INPUT" && activeEl.type === "text") return;
+        e.preventDefault();
+        speakCurrentViewText();
+      }
+    });
+
+    function setScoringMode(mode) {
+      scoringMode = mode;
+      document.getElementById("mode-gentle").classList.toggle("active", mode === "gentle");
+      document.getElementById("mode-standard").classList.toggle("active", mode === "standard");
+    }
+
+    function splitTextIntoChunks(rawText) {
+      const cleaned = rawText.replace(/\s+/g, " ").trim();
+      if (!cleaned) return [];
+
+      const totalWords = cleaned.split(" ").length;
+      if (totalWords <= 14) {
+        return [cleaned];
+      }
+
+      const sentences = cleaned.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [cleaned];
+      const rawChunks = [];
+
+      sentences.forEach(sentence => {
+        const sTrim = sentence.trim();
+        if (!sTrim) return;
+        const words = sTrim.split(/\s+/);
+
+        if (words.length <= 13) {
+          rawChunks.push(sTrim);
+        } else {
+          let current = [];
+          words.forEach((w, idx) => {
+            const lowerClean = cleanWord(w);
+            const isClauseStarter = CLAUSE_BREAK_WORDS.has(lowerClean);
+            const remaining = words.length - idx;
+
+            if (current.length >= 6 && remaining >= 4 && isClauseStarter) {
+              rawChunks.push(current.join(" "));
+              current = [w];
+            } else {
+              current.push(w);
+              const hasPunctuationBreak = /[,;:]$/.test(w);
+              if (hasPunctuationBreak && current.length >= 5 && remaining >= 4) {
+                rawChunks.push(current.join(" "));
+                current = [];
+              } else if (current.length >= 12 && remaining >= 4) {
+                rawChunks.push(current.join(" "));
+                current = [];
+              }
+            }
+          });
+          if (current.length > 0) {
+            rawChunks.push(current.join(" "));
+          }
+        }
+      });
+
+      const merged = [];
+      rawChunks.forEach(chunk => {
+        const wCount = chunk.split(/\s+/).length;
+        if (merged.length > 0 && wCount <= 3) {
+          merged[merged.length - 1] += " " + chunk;
+        } else {
+          merged.push(chunk);
+        }
+      });
+
+      return merged;
+    }
+
+    function onReferenceTextChanged() {
+      const rawText = document.getElementById("referenceText").value.trim();
+      const chunks = splitTextIntoChunks(rawText);
+
+      let cumulative = 0;
+      textChunks = chunks.map(cText => {
+        const expanded = expandContractions(normalizeText(cText).split(/\s+/).filter(Boolean));
+        const wCount = Math.max(1, expanded.length);
+        cumulative += wCount;
+        const endKeywords = expanded.slice(-2);
+        return {
+          text: cText,
+          wordCount: wCount,
+          cumulativeWords: cumulative,
+          endKeywords
+        };
+      });
+
+      currentChunkIndex = 0;
+      const switchWrap = document.getElementById("chunkSwitchWrapper");
+
+      if (textChunks.length > 1) {
+        switchWrap.style.display = "inline-flex";
+        updateChunkView();
+      } else {
+        switchWrap.style.display = "none";
+        applyReaderVisibility(false);
+      }
+    }
+
+    function setChunkDisplayMode(enableChunk) {
+      useChunkMode = enableChunk;
+      document.getElementById("view-chunk").classList.toggle("active", enableChunk);
+      document.getElementById("view-full").classList.toggle("active", !enableChunk);
+
+      if (enableChunk && textChunks.length > 1) {
+        updateChunkView();
+      } else {
+        applyReaderVisibility(false);
+      }
+    }
+
+    function applyReaderVisibility(showChunkBox) {
+      const textarea = document.getElementById("referenceText");
+      const chunkBox = document.getElementById("chunkReaderBox");
+      const listenAllBtn = document.getElementById("listenAllBtn");
+
+      if (showChunkBox && textChunks.length > 1) {
+        textarea.style.display = "none";
+        chunkBox.style.display = "flex";
+        listenAllBtn.style.display = "inline-flex";
+      } else {
+        textarea.style.display = "block";
+        chunkBox.style.display = "none";
+        listenAllBtn.style.display = "none";
+      }
+    }
+
+    function updateChunkView() {
+      if (textChunks.length <= 1) {
+        applyReaderVisibility(false);
+        return;
+      }
+
+      applyReaderVisibility(useChunkMode);
+      if (!useChunkMode) return;
+
+      const total = textChunks.length;
+      currentChunkIndex = Math.max(0, Math.min(total - 1, currentChunkIndex));
+      const chunk = textChunks[currentChunkIndex];
+
+      document.getElementById("chunkCounterLabel").textContent = `パート ${currentChunkIndex + 1} / ${total}`;
+      const pct = Math.round(((currentChunkIndex + 1) / total) * 100);
+      document.getElementById("chunkProgressFill").style.width = `${pct}%`;
+
+      const displayEl = document.getElementById("chunkTextDisplay");
+      displayEl.style.animation = "none";
+      void displayEl.offsetWidth;
+      displayEl.style.animation = "";
+      displayEl.textContent = chunk.text;
+
+      document.getElementById("prevChunkBtn").disabled = currentChunkIndex === 0;
+      document.getElementById("nextChunkBtn").disabled = currentChunkIndex >= total - 1;
+    }
+
+    function moveChunk(delta) {
+      if (textChunks.length <= 1) return;
+      currentChunkIndex = Math.max(0, Math.min(textChunks.length - 1, currentChunkIndex + delta));
+      updateChunkView();
+    }
+
+    function checkAutoAdvanceChunk(spokenTokens) {
+      if (!useChunkMode || textChunks.length <= 1) return;
+      if (currentChunkIndex >= textChunks.length - 1) return;
+
+      const now = Date.now();
+      if (now - lastChunkAdvanceTime < 900) return;
+
+      const currentChunk = textChunks[currentChunkIndex];
+      const spokenCount = spokenTokens.length;
+      const targetCumulative = currentChunk.cumulativeWords;
+
+      const reachedLength = spokenCount >= Math.ceil(targetCumulative * 0.90);
+
+      const recentWords = spokenTokens.slice(-4);
+      const matchedEndKeyword = currentChunk.endKeywords.some(kw =>
+        recentWords.some(rw => rw === kw || similarity(rw, kw) >= 0.75)
+      );
+      const reachedWithKeyword = spokenCount >= Math.ceil(targetCumulative * 0.75) && matchedEndKeyword;
+
+      if (reachedLength || reachedWithKeyword) {
+        lastChunkAdvanceTime = now;
+        currentChunkIndex++;
+        updateChunkView();
+      }
+    }
+
+    function updateDateContextDisplay() {
+      const now = new Date();
+      const m = now.getMonth() + 1;
+      const d = now.getDate();
+      const w = DAYS_JP[now.getDay()];
+      const h = String(now.getHours()).padStart(2, "0");
+      const min = String(now.getMinutes()).padStart(2, "0");
+      document.getElementById("dateContextLabel").textContent = `${m}月${d}日(${w}) ${h}:${min}`;
+    }
+
+    function generateTopicSentence(topic) {
+      stopSpeaking();
+      updateDateContextDisplay();
+
+      document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+      const activeBtn = document.getElementById(`btn-${topic}`);
+      if (activeBtn) activeBtn.classList.add("active");
+
+      const now = new Date();
+      const month = now.getMonth() + 1;
+      const dateNum = now.getDate();
+      const dateOrdinal = getOrdinalText(dateNum);
+      const dayIdx = now.getDay();
+      const hour = now.getHours();
+
+      const todayEn = DAYS_EN[dayIdx];
+      const monthEn = MONTHS_EN[month - 1];
+      const yesterdayIdx = (dayIdx + 6) % 7;
+      const yesterdayEn = DAYS_EN[yesterdayIdx];
+
+      let candidates = [];
+
+      if (topic === "greeting") {
+        let timeGreeting = "Hello!";
+        let timePeriod = "afternoon";
+        if (hour >= 5 && hour < 12) {
+          timeGreeting = "Good morning!";
+          timePeriod = "morning";
+        } else if (hour >= 12 && hour < 17) {
+          timeGreeting = "Good afternoon!";
+          timePeriod = "afternoon";
+        } else {
+          timeGreeting = "Good evening!";
+          timePeriod = "evening";
+        }
+
+        if (dayIdx === 1) {
+          candidates = [
+            `${timeGreeting} Happy Monday! A brand new week is starting, so let's take it one step at a time.`,
+            `${timeGreeting} How's your Monday going so far? Let's warm up with a little English practice.`,
+            `${timeGreeting} It's Monday, ${monthEn} ${dateOrdinal}. Let's get the week off to a great start!`
+          ];
+        } else if (dayIdx === 5) {
+          candidates = [
+            `${timeGreeting} Happy Friday! We almost made it to the weekend. Do you have any fun plans?`,
+            `${timeGreeting} How's your Friday going? Let's finish the week strong with some English practice.`,
+            `${timeGreeting} It's finally Friday! What are you looking forward to doing this weekend?`
+          ];
+        } else if (dayIdx === 0 || dayIdx === 6) {
+          candidates = [
+            `${timeGreeting} Happy ${todayEn}! It's awesome that you're practicing English even on the weekend.`,
+            `${timeGreeting} How's your weekend going so far? Enjoy your ${todayEn} and have fun reading aloud!`,
+            `${timeGreeting} Hope you're having a relaxing ${todayEn}! Let's practice speaking naturally.`
+          ];
+        } else {
+          candidates = [
+            `${timeGreeting} How's your ${timePeriod} going so far? Happy ${todayEn}!`,
+            `${timeGreeting} It's ${todayEn}, ${monthEn} ${dateOrdinal}. Take a deep breath and read at your own pace.`,
+            `${timeGreeting} Great to see you today! Let's warm up our voices with some natural English.`,
+            `${timeGreeting} How are you doing this ${timePeriod}? Let's try reading smoothly and clearly.`
+          ];
+        }
+      } else if (topic === "weather") {
+        if (month >= 3 && month <= 5) {
+          candidates = [
+            `The weather is finally warming up this ${monthEn}. It feels so nice outside with the spring breeze.`,
+            `What a lovely spring ${todayEn}! The flowers are blooming everywhere, and it's a great day for a walk.`,
+            `Spring weather in ${monthEn} can change pretty quickly, so it's always smart to bring a light jacket.`
+          ];
+        } else if (month >= 6 && month <= 8) {
+          candidates = [
+            `It's really starting to feel like summer this ${monthEn}. Make sure to drink plenty of water and stay cool!`,
+            `What a bright, sunny ${todayEn}! The sky is clear blue, though it's pretty hot and humid outside.`,
+            `In ${monthEn}, we sometimes get sudden afternoon showers. I always keep a small umbrella in my bag just in case.`
+          ];
+        } else if (month >= 9 && month <= 11) {
+          candidates = [
+            `The air feels so crisp and comfortable this ${monthEn}. Autumn is easily my favorite season of the year.`,
+            `It's a beautiful autumn ${todayEn}. The leaves are turning red and gold, and the weather is perfect for being outside.`,
+            `Mornings and evenings are getting a little chilly in ${monthEn}. You might want to grab a sweater before heading out.`
+          ];
+        } else {
+          candidates = [
+            `It's pretty chilly outside this ${monthEn}, isn't it? Nothing beats a hot drink on a cold morning like this.`,
+            `What a crisp winter ${todayEn}! The air is cold, but the clear blue sky feels really refreshing.`,
+            `Winter in ${monthEn} can get freezing, especially when the wind blows. Make sure to bundle up warm today!`
+          ];
+        }
+      } else if (topic === "yesterday") {
+        const wasWeekend = (yesterdayIdx === 0 || yesterdayIdx === 6);
+        if (wasWeekend) {
+          candidates = [
+            `Yesterday was ${yesterdayEn}, so I got to sleep in a bit. In the afternoon, I hung out at home and listened to music.`,
+            `Since yesterday was ${yesterdayEn}, I went out with my family and grabbed some delicious food for dinner.`,
+            `I had a really relaxing ${yesterdayEn}. I caught up on my favorite show and got ready for the new week.`
+          ];
+        } else {
+          candidates = [
+            `Yesterday was ${yesterdayEn}. After school, I finished up my homework and spent some time relaxing in my room.`,
+            `I had a pretty busy ${yesterdayEn}, so I went to bed a little earlier than usual last night.`,
+            `Yesterday was ${yesterdayEn}. I chatted with my friends during lunch and walked home together after class.`
+          ];
+        }
+      }
+
+      let filtered = candidates.filter(text => text !== lastGeneratedText);
+      if (filtered.length === 0) filtered = candidates;
+      const chosen = filtered[Math.floor(Math.random() * filtered.length)];
+      lastGeneratedText = chosen;
+
+      document.getElementById("referenceText").value = chosen;
+      document.getElementById("resultSection").style.display = "none";
+      useChunkMode = true;
+      document.getElementById("view-chunk").classList.add("active");
+      document.getElementById("view-full").classList.remove("active");
+      onReferenceTextChanged();
+    }
+
+    function updateSpeedLabel(val) {
+      const num = parseFloat(val).toFixed(1);
+      document.getElementById("speedValue").textContent = `${num}倍`;
+    }
+
+    function loadVoices() {
+      if (!window.speechSynthesis) return;
+      const voices = window.speechSynthesis.getVoices();
+      englishVoice =
+        voices.find(v => v.lang === "en-US" && v.name.includes("Google")) ||
+        voices.find(v => v.lang === "en-US") ||
+        voices.find(v => v.lang.startsWith("en")) ||
+        null;
+    }
+
+    function speakCurrentViewText() {
+      let text = document.getElementById("referenceText").value.trim();
+      if (useChunkMode && textChunks.length > 1 && textChunks[currentChunkIndex]) {
+        text = textChunks[currentChunkIndex].text;
+      }
+      if (!text) return;
+      const rate = parseFloat(document.getElementById("speedSlider").value) || 1.0;
+      speakText(text, rate);
+    }
+
+    function speakAllText() {
+      const text = document.getElementById("referenceText").value.trim();
+      if (!text) return;
+      const rate = parseFloat(document.getElementById("speedSlider").value) || 1.0;
+      speakText(text, rate);
+    }
+
+    function speakText(text, rate = 1.0) {
+      if (!window.speechSynthesis) {
+        alert("お使いのブラウザは音声読み上げに対応していません。");
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "en-US";
+      utterance.rate = rate;
+      if (englishVoice) utterance.voice = englishVoice;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function stopSpeaking() {
+      if (window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
+    }
+
+    // ユーザー操作と同期して即座に音声認識を開始する
+    function toggleRecording() {
+      if (isRecording) {
+        stopRecording();
+      } else {
+        startRecording();
+      }
+    }
+
+    function startRecording() {
+      const refText = document.getElementById("referenceText").value.trim();
+      if (!refText) {
+        alert("左側の枠に練習する英文を入力してください。");
+        return;
+      }
+
+      if (!SpeechRecognition) {
+        alert("お使いのブラウザは音声認識機能に対応していません。Google Chrome で開いてください。");
+        return;
+      }
+
+      if (textChunks.length > 1) {
+        currentChunkIndex = 0;
+        lastChunkAdvanceTime = Date.now();
+        if (useChunkMode) updateChunkView();
+      }
+
+      stopSpeaking();
+      finalTranscript = "";
+      interimTranscript = "";
+      wordMetaList = [];
+      phraseSegmentLengths = [];
+
+      const statusEl = document.getElementById("statusText");
+      statusEl.classList.remove("error-msg");
+
+      const liveBox = document.getElementById("liveTranscript");
+      liveBox.contentEditable = "false";
+      liveBox.innerHTML = `<span class="live-placeholder">聞き取り中... マイクに向かって音読してください。</span>`;
+      document.getElementById("manualScoreBtn").style.display = "none";
+
+      // 既存のインスタンスがあれば念のため停止
+      if (recognition) {
+        try { recognition.abort(); } catch (e) {}
+      }
+
+      recognition = new SpeechRecognition();
+      recognition.lang = "en-US";
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 5;
+
+      recognition.onstart = () => {
+        isRecording = true;
+        startTime = Date.now();
+        const btn = document.getElementById("recordBtn");
+        btn.classList.add("recording");
+        btn.innerHTML = `⏹ 録音終了・採点 <span class="kbd-hint-dark">Space</span>`;
+        statusEl.textContent = "録音中（終了も Space キー）";
+      };
+
+      recognition.onresult = (event) => {
+        interimTranscript = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const result = event.results[i];
+          if (result.isFinal) {
+            const topText = result[0].transcript.trim();
+            const conf = typeof result[0].confidence === "number" && result[0].confidence > 0
+              ? result[0].confidence
+              : 0.85;
+
+            const alts = [];
+            for (let a = 1; a < result.length; a++) {
+              alts.push(normalizeText(result[a].transcript));
+            }
+            const altWordSet = new Set(expandContractions(alts.join(" ").split(/\s+/).filter(Boolean)));
+
+            finalTranscript += " " + topText;
+            const rawTokens = normalizeText(topText).split(/\s+/).filter(Boolean);
+            const expandedTokens = expandContractions(rawTokens);
+
+            if (expandedTokens.length > 0) {
+              phraseSegmentLengths.push(expandedTokens.length);
+            }
+
+            expandedTokens.forEach(w => {
+              wordMetaList.push({
+                word: w,
+                confidence: conf,
+                altWords: altWordSet
+              });
+            });
+          } else {
+            interimTranscript += result[0].transcript;
+          }
+        }
+
+        const currentSpoken = (finalTranscript + " " + interimTranscript).trim();
+        if (currentSpoken) {
+          liveBox.textContent = currentSpoken;
+          const allSpokenTokens = expandContractions(normalizeText(currentSpoken).split(/\s+/).filter(Boolean));
+          checkAutoAdvanceChunk(allSpokenTokens);
+        }
+      };
+
+      recognition.onerror = (event) => {
+        isRecording = false;
+        const btn = document.getElementById("recordBtn");
+        btn.classList.remove("recording");
+        btn.innerHTML = `🎙 音読スタート <span class="kbd-hint-dark">Space</span>`;
+
+        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+          statusEl.classList.add("error-msg");
+          statusEl.textContent = "マイクがブロックされました（下の枠にキーボード音声入力でも採点できます）";
+          liveBox.contentEditable = "true";
+          liveBox.innerHTML = "";
+          liveBox.focus();
+          document.getElementById("manualScoreBtn").style.display = "inline-flex";
+        } else if (event.error === "no-speech") {
+          statusEl.textContent = "音声が聞き取れませんでした。もう一度お試しください。";
+        } else if (event.error !== "aborted") {
+          statusEl.classList.add("error-msg");
+          statusEl.textContent = "音声認識エラー: " + event.error;
+        }
+      };
+
+      recognition.onend = () => {
+        if (isRecording) {
+          finishAndEvaluate();
+        }
+      };
+
+      try {
+        recognition.start();
+      } catch (e) {
+        statusEl.classList.add("error-msg");
+        statusEl.textContent = "音声認識の開始に失敗しました: " + e.message;
+      }
+    }
+
+    function stopRecording() {
+      if (!isRecording) return;
+      isRecording = false;
+
+      if (recognition) {
+        try { recognition.stop(); } catch (e) {}
+      }
+
+      setTimeout(() => {
+        finishAndEvaluate();
+      }, 350);
+    }
+
+    function evaluateFromManualBox() {
+      const liveBox = document.getElementById("liveTranscript");
+      const text = liveBox.textContent.trim();
+      if (!text) {
+        alert("右側の枠に音声入力またはテキストを入力してから「この文字で採点」を押してください。");
+        return;
+      }
+      wordMetaList = [];
+      phraseSegmentLengths = [];
+      const rawTokens = normalizeText(text).split(/\s+/).filter(Boolean);
+      const expandedTokens = expandContractions(rawTokens);
+      if (expandedTokens.length > 0) {
+        phraseSegmentLengths.push(expandedTokens.length);
+      }
+      expandedTokens.forEach(w => {
+        wordMetaList.push({ word: w, confidence: 0.85, altWords: new Set() });
+      });
+      const estimatedSec = Math.max(2, Math.round(expandedTokens.length * 0.5));
+      evaluateReading(estimatedSec);
+    }
+
+    let evaluatedOnce = false;
+    function finishAndEvaluate() {
+      if (!isRecording && evaluatedOnce) return;
+      isRecording = false;
+      evaluatedOnce = true;
+      setTimeout(() => { evaluatedOnce = false; }, 1000);
+
+      const btn = document.getElementById("recordBtn");
+      btn.classList.remove("recording");
+      btn.innerHTML = `🎙 もう一度音読する <span class="kbd-hint-dark">Space</span>`;
+      document.getElementById("statusText").textContent = "採点完了！下の結果を確認しましょう";
+
+      if (wordMetaList.length === 0 && interimTranscript.trim()) {
+        const rawTokens = normalizeText(interimTranscript).split(/\s+/).filter(Boolean);
+        const expandedTokens = expandContractions(rawTokens);
+        if (expandedTokens.length > 0) {
+          phraseSegmentLengths.push(expandedTokens.length);
+        }
+        expandedTokens.forEach(w => {
+          wordMetaList.push({ word: w, confidence: 0.75, altWords: new Set() });
+        });
+      }
+
+      const elapsedSec = Math.max(1, (Date.now() - startTime) / 1000);
+      evaluateReading(elapsedSec);
+    }
+
+    function expandContractions(tokens) {
+      const result = [];
+      tokens.forEach(tok => {
+        if (CONTRACTION_MAP[tok]) {
+          result.push(...CONTRACTION_MAP[tok]);
+        } else {
+          result.push(tok);
+        }
+      });
+      return result;
+    }
+
+    function normalizeText(str) {
+      return str
+        .toLowerCase()
+        .replace(/['’]/g, "'")
+        .replace(/[^a-z0-9'\s-]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function cleanWord(token) {
+      return token
+        .toLowerCase()
+        .replace(/['’]/g, "'")
+        .replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, "");
+    }
+
+    function compareNumberWords(refClean, spokenWord) {
+      const refInfo = NUMBER_LOOKUP[refClean];
+      const spkInfo = NUMBER_LOOKUP[spokenWord];
+      if (!refInfo || !spkInfo) return null;
+      if (refInfo.num !== spkInfo.num) return { matched: false };
+
+      const refExpectsOrdinal = /^\d+(st|nd|rd|th)$/.test(refClean) || refInfo.isExplicitOrdinal;
+      const data = NUMBER_DATA[refInfo.num];
+
+      if (refExpectsOrdinal && spkInfo.isExplicitCardinal && data) {
+        return {
+          matched: true,
+          exact: false,
+          customNote: `「${refClean}」は日付などの序数なので「${data.cardWord}」ではなく「${data.ordWord}」と語尾に th をつけて発音しましょう！`
+        };
+      }
+
+      return {
+        matched: true,
+        exact: true,
+        customNote: data
+          ? `「${refClean}（${data.ordWord}）」は正しく発音できています！`
+          : `「${refClean}」は正しく発音できています！`
+      };
+    }
+
+    function similarity(a, b) {
+      if (!a || !b) return 0;
+      if (a === b) return 1;
+      const matrix = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0));
+      for (let i = 0; i <= a.length; i++) matrix[i][0] = i;
+      for (let j = 0; j <= b.length; j++) matrix[0][j] = j;
+      for (let i = 1; i <= a.length; i++) {
+        for (let j = 1; j <= b.length; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          matrix[i][j] = Math.min(
+            matrix[i - 1][j] + 1,
+            matrix[i][j - 1] + 1,
+            matrix[i - 1][j - 1] + cost
+          );
+        }
+      }
+      const dist = matrix[a.length][b.length];
+      return 1 - dist / Math.max(a.length, b.length);
+    }
+
+    function alignWords(refItems, spokenItems) {
+      const m = refItems.length;
+      const n = spokenItems.length;
+      const dp = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+      const trace = Array.from({ length: m + 1 }, () => Array(n + 1).fill(null));
+
+      const simThreshold = scoringMode === "gentle" ? 0.56 : 0.65;
+
+      for (let i = 1; i <= m; i++) {
+        const gapPenalty = WEAK_FUNCTION_WORDS.has(refItems[i - 1].clean) ? 1.5 : 3;
+        dp[i][0] = dp[i - 1][0] - gapPenalty;
+        trace[i][0] = "UP";
+      }
+      for (let j = 1; j <= n; j++) {
+        dp[0][j] = dp[0][j - 1] - 3;
+        trace[0][j] = "LEFT";
+      }
+
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const r = refItems[i - 1].clean;
+          const s = spokenItems[j - 1].word;
+          const sim = similarity(r, s);
+          const inAlt = spokenItems[j - 1].altWords.has(r);
+          const numCheck = compareNumberWords(r, s);
+          const isWeakPair = WEAK_FUNCTION_WORDS.has(r) && WEAK_FUNCTION_WORDS.has(s);
+
+          let matchScore = -4;
+          if (r === s || (numCheck && numCheck.matched && numCheck.exact)) {
+            matchScore = 10;
+          } else if ((numCheck && numCheck.matched) || inAlt || sim >= simThreshold || isWeakPair) {
+            matchScore = 6;
+          }
+
+          const upPenalty = WEAK_FUNCTION_WORDS.has(r) ? 1.5 : 3;
+          const diag = dp[i - 1][j - 1] + matchScore;
+          const up = dp[i - 1][j] - upPenalty;
+          const left = dp[i][j - 1] - 3;
+
+          if (diag >= up && diag >= left) {
+            dp[i][j] = diag;
+            trace[i][j] = "DIAG";
+          } else if (up >= left) {
+            dp[i][j] = up;
+            trace[i][j] = "UP";
+          } else {
+            dp[i][j] = left;
+            trace[i][j] = "LEFT";
+          }
+        }
+      }
+
+      const aligned = Array(m).fill(null);
+      let i = m, j = n;
+      while (i > 0 || j > 0) {
+        const dir = trace[i][j];
+        if (dir === "DIAG") {
+          aligned[i - 1] = spokenItems[j - 1];
+          i--;
+          j--;
+        } else if (dir === "UP") {
+          aligned[i - 1] = null;
+          i--;
+        } else {
+          j--;
+        }
+      }
+      return aligned;
+    }
+
+    function evaluateReading(elapsedSec) {
+      const rawText = document.getElementById("referenceText").value.trim();
+      const rawTokens = rawText.split(/\s+/).filter(Boolean);
+
+      const refItems = [];
+      rawTokens.forEach(tok => {
+        const cleaned = cleanWord(tok);
+        if (!cleaned) return;
+        if (CONTRACTION_MAP[cleaned]) {
+          CONTRACTION_MAP[cleaned].forEach((sub, idx) => {
+            refItems.push({
+              display: idx === 0 ? tok : "",
+              speakTarget: cleaned,
+              clean: sub
+            });
+          });
+        } else {
+          refItems.push({
+            display: tok,
+            speakTarget: cleaned,
+            clean: cleaned
+          });
+        }
+      });
+
+      if (refItems.length === 0) return;
+
+      const resultSection = document.getElementById("resultSection");
+      resultSection.style.display = "block";
+
+      if (wordMetaList.length === 0) {
+        document.getElementById("accuracyScore").textContent = "0";
+        document.getElementById("fluencyScore").textContent = "0";
+        document.getElementById("wpmBadge").textContent = "スピード: 0 WPM";
+        const box = document.getElementById("wordResultBox");
+        box.innerHTML = "";
+        refItems.forEach(item => {
+          if (!item.display) return;
+          const span = createWordSpan(item.display, item.speakTarget, "error", "音声が聞き取れませんでした。");
+          box.appendChild(span);
+          box.appendChild(document.createTextNode(" "));
+        });
+        document.getElementById("feedbackBox").innerHTML =
+          "<strong>アドバイス：</strong>音声がうまく聞き取れませんでした。マイクに近づいて、もう少し大きな声ではっきりと読んでみましょう。";
+        return;
+      }
+
+      const aligned = alignWords(refItems, wordMetaList);
+
+      let contentTotal = 0;
+      let contentMatched = 0;
+      refItems.forEach((item, idx) => {
+        if (!WEAK_FUNCTION_WORDS.has(item.clean)) {
+          contentTotal++;
+          if (aligned[idx] !== null) contentMatched++;
+        }
+      });
+      const contentSuccessRate = contentTotal > 0 ? (contentMatched / contentTotal) : 1.0;
+
+      const confThreshold = scoringMode === "gentle" ? 0.50 : 0.65;
+      const simThreshold = scoringMode === "gentle" ? 0.56 : 0.65;
+      const katakanaWeight = scoringMode === "gentle" ? 0.85 : 0.75;
+      const minComfortWpm = scoringMode === "gentle" ? 45 : 55;
+
+      let okCount = 0;
+      let katakanaCount = 0;
+      let errorCount = 0;
+      let weakFormLinkedCount = 0;
+      const weakWords = [];
+
+      const box = document.getElementById("wordResultBox");
+      box.innerHTML = "";
+
+      refItems.forEach((item, idx) => {
+        const matched = aligned[idx];
+        const isWeakFunc = WEAK_FUNCTION_WORDS.has(item.clean);
+        let level = "error";
+        let note = "";
+
+        if (!matched) {
+          const prevOk = idx > 0 && aligned[idx - 1] !== null;
+          const nextOk = idx < refItems.length - 1 && aligned[idx + 1] !== null;
+
+          if (isWeakFunc && (prevOk || nextOk) && contentSuccessRate >= 0.65) {
+            level = "ok";
+            note = `「${item.speakTarget}」は英語らしい強弱のリズムで軽くつなげて発音できています！`;
+            okCount++;
+            weakFormLinkedCount++;
+          } else if (isWeakFunc && scoringMode === "gentle") {
+            level = "katakana";
+            note = `「${item.speakTarget}」は弱く発音される単語のためマイクに拾われにくかったようです。`;
+            katakanaCount++;
+          } else {
+            level = "error";
+            note = `「${item.speakTarget}」が読み飛ばされたか、別の音に聞こえました。クリックしてお手本を確認しよう！`;
+            errorCount++;
+            if (item.display && weakWords.length < 4) weakWords.push(item.display.replace(/[.,!?]/g, ""));
+          }
+        } else {
+          const numCheck = compareNumberWords(item.clean, matched.word);
+          const sim = similarity(item.clean, matched.word);
+          const inAlt = matched.altWords.has(item.clean);
+          const isBothWeakFunc = isWeakFunc && WEAK_FUNCTION_WORDS.has(matched.word);
+
+          if (numCheck && numCheck.matched) {
+            if (numCheck.exact) {
+              level = "ok";
+              note = numCheck.customNote;
+              okCount++;
+            } else {
+              level = "katakana";
+              note = numCheck.customNote;
+              katakanaCount++;
+              if (item.display && weakWords.length < 4) weakWords.push(item.display.replace(/[.,!?]/g, ""));
+            }
+          } else if (item.clean === matched.word) {
+            if (isWeakFunc || matched.confidence >= confThreshold) {
+              level = "ok";
+              note = `「${item.speakTarget}」はしっかり伝わっています！`;
+              okCount++;
+            } else {
+              level = "katakana";
+              note = `「${item.speakTarget}」と認識されましたが、もう少しハッキリ発音するとさらに良くなります。`;
+              katakanaCount++;
+              if (item.display && weakWords.length < 4) weakWords.push(item.display.replace(/[.,!?]/g, ""));
+            }
+          } else if (isBothWeakFunc && contentSuccessRate >= 0.65) {
+            level = "ok";
+            note = `「${item.speakTarget}」は前後の単語と自然につなげて発音できています！`;
+            okCount++;
+            weakFormLinkedCount++;
+          } else if (inAlt || sim >= simThreshold || isBothWeakFunc) {
+            level = "katakana";
+            note = `「${item.speakTarget}」が「${matched.word}」に近い音で聞き取られました。母音や語尾を意識しよう！`;
+            katakanaCount++;
+            if (item.display && weakWords.length < 4) weakWords.push(item.display.replace(/[.,!?]/g, ""));
+          } else {
+            level = "error";
+            note = `「${item.speakTarget}」が「${matched.word}」と聞き取られました。クリックしてお手本を確認しよう！`;
+            errorCount++;
+            if (item.display && weakWords.length < 4) weakWords.push(item.display.replace(/[.,!?]/g, ""));
+          }
+        }
+
+        if (item.display) {
+          const span = createWordSpan(item.display, item.speakTarget, level, note);
+          box.appendChild(span);
+          box.appendChild(document.createTextNode(" "));
+        }
+      });
+
+      const total = refItems.length;
+      const rawAccuracy = ((okCount * 1.0 + katakanaCount * katakanaWeight) / total) * 100;
+      const accuracyScore = Math.min(100, Math.max(0, Math.round(rawAccuracy)));
+
+      const wpm = Math.round((Math.max(wordMetaList.length, okCount) / elapsedSec) * 60);
+      let speedFactor = 1.0;
+      if (wpm < minComfortWpm) {
+        speedFactor = Math.max(0.75, wpm / minComfortWpm);
+      } else if (wpm > 200) {
+        speedFactor = 0.92;
+      }
+
+      const avgChunkLen = phraseSegmentLengths.length > 0
+        ? phraseSegmentLengths.reduce((a, b) => a + b, 0) / phraseSegmentLengths.length
+        : wordMetaList.length;
+      const chunkBonus = avgChunkLen >= 5 ? 4 : (avgChunkLen >= 3 ? 2 : -4);
+
+      const coverage = (okCount + katakanaCount) / total;
+      const rawFluency = (coverage * 68 + 30 + chunkBonus) * speedFactor;
+      const fluencyScore = Math.min(100, Math.max(0, Math.round(rawFluency)));
+
+      document.getElementById("accuracyScore").textContent = accuracyScore;
+      document.getElementById("fluencyScore").textContent = fluencyScore;
+      document.getElementById("wpmBadge").textContent = `スピード: ${wpm} WPM`;
+
+      let praise = "";
+      if (accuracyScore >= 85) {
+        if (weakFormLinkedCount > 0 || avgChunkLen >= 5) {
+          praise = "素晴らしい発音です！英語らしい強弱のリズムと自然な音のつながり（リンキング）で読めています。";
+        } else {
+          praise = "素晴らしい発音です！一語一語クリアな音でしっかり伝わっています。";
+        }
+      } else if (accuracyScore >= 65) {
+        praise = "よく読めています！全体の意味はしっかり伝わっています。";
+      } else {
+        praise = "最後までよくチャレンジしました！まずはお手本をゆっくり聞いて、一語ずつ真似してみましょう。";
+      }
+
+      let advice = "";
+      if (weakWords.length > 0) {
+        advice = `特に「${weakWords.join(" / ")}」の色がついた単語をクリックしてお手本を聞き、発音を意識してもう一度練習してみましょう。`;
+      } else if (avgChunkLen < 3.5 && total >= 6) {
+        advice = "単語はすべて正確に読めています！次は単語と単語を切らずに、意味のまとまりごとにつなげて読むとさらに英語らしくなります。";
+      } else {
+        advice = "すべての単語がきれいに発音できています！この調子でいろいろな英文にチャレンジしてみましょう。";
+      }
+
+      document.getElementById("feedbackBox").innerHTML =
+        `<strong>フィードバック：</strong>${praise}${advice}`;
+
+      saveHistory(rawText, accuracyScore, fluencyScore);
+      resultSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function createWordSpan(displayText, speakTargetStr, level, note) {
+      const span = document.createElement("span");
+      span.textContent = displayText;
+      span.className = `word-token word-${level}`;
+      span.title = "クリックでお手本発音を聞く";
+      span.onclick = () => {
+        const currentRate = parseFloat(document.getElementById("speedSlider").value) || 0.9;
+        speakText(speakTargetStr, Math.min(1.0, currentRate));
+        const tip = document.getElementById("wordDetailTip");
+        tip.innerHTML = `<span>🔊 <strong>${speakTargetStr}</strong> を再生中：${note}</span>`;
+      };
+      return span;
+    }
+
+    const HISTORY_KEY = "english_reading_history_v2";
+
+    function saveHistory(text, accuracy, fluency) {
+      try {
+        const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+        const now = new Date();
+        const dateStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+        const preview = text.length > 36 ? text.slice(0, 36) + "..." : text;
+
+        list.unshift({ date: dateStr, preview, accuracy, fluency });
+        if (list.length > 15) list.pop();
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+        renderHistory();
+      } catch (e) {}
+    }
+
+    function renderHistory() {
+      const container = document.getElementById("historyContainer");
+      let list = [];
+      try {
+        list = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+      } catch (e) {}
+
+      if (list.length === 0) {
+        container.innerHTML = `<div class="empty-history">まだ採点履歴はありません。音読するとここに記録が残ります。</div>`;
+        return;
+      }
+
+      let html = `
+        <table class="history-list">
+          <thead>
+            <tr>
+              <th>日時</th>
+              <th>練習した英文</th>
+              <th>正確さ</th>
+              <th>流ちょうさ</th>
+            </tr>
+          </thead>
+          <tbody>
+      `;
+      list.forEach(item => {
+        html += `
+          <tr>
+            <td>${item.date}</td>
+            <td>${escapeHtml(item.preview)}</td>
+            <td><strong>${item.accuracy}点</strong></td>
+            <td><strong>${item.fluency}点</strong></td>
+          </tr>
+        `;
+      });
+      html += `</tbody></table>`;
+      container.innerHTML = html;
+    }
+
+    function clearHistory() {
+      if (confirm("保存されている練習履歴をすべて消去しますか？")) {
+        localStorage.removeItem(HISTORY_KEY);
+        renderHistory();
+      }
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>
